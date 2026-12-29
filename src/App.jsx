@@ -74,7 +74,6 @@ const IMG = {
 };
 
 const CAROUSEL_SLIDES = [
-  { img: "/photos/vin.webp",              label: "Sélection de vins au bar du restaurant" },
   { img: "/photos/elixir-oeuf.webp",      label: "Élixir versé sur un œuf coulant en croûte" },
   { img: "/photos/tartare-terrasse.webp", label: "Tartare et son élixir en terrasse" },
   { img: "/photos/courge.webp",           label: "Petite courge farcie et champignons" },
@@ -151,7 +150,8 @@ function PhotoCarousel() {
       const dt = Math.min(now - last, 50); last = now;
       const loop = track.children[CAROUSEL_SLIDES.length].offsetLeft - track.children[0].offsetLeft;
       if (dragX === null) {
-        const cruise = still.matches ? 0 : loop / CAROUSEL_SLIDES.length / (SECONDS_PER_PHOTO * 1000);
+        // « Réduire les animations » activé sur l'appareil : on garde le défilement, deux fois plus lent
+        const cruise = (still.matches ? 0.5 : 1) * loop / CAROUSEL_SLIDES.length / (SECONDS_PER_PHOTO * 1000);
         pos += (cruise + push) * dt;
         push *= Math.exp(-dt / 350);
       }
@@ -159,9 +159,9 @@ function PhotoCarousel() {
       track.style.transform = `translate3d(${-pos}px,0,0)`;
       raf = requestAnimationFrame(frame);
     };
-    const io = new IntersectionObserver(([e]) => {
+    const io = new IntersectionObserver((entries) => {
       cancelAnimationFrame(raf);
-      if (e.isIntersecting) { last = performance.now(); raf = requestAnimationFrame(frame); }
+      if (entries[entries.length - 1].isIntersecting) { last = performance.now(); raf = requestAnimationFrame(frame); }
     });
     io.observe(box);
 
@@ -328,10 +328,10 @@ export default function App() {
         .hero-infos > * { display:inline-flex; align-items:center; gap:7px; color:inherit; text-decoration:none; }
         @media(max-width:1250px){ .hero-infos a { display:none; } }
         @media(max-width:800px),(max-aspect-ratio:5/4){
-          .hero { display:flex; flex-direction:column; }
-          .hero-photo { position:relative; flex:1; min-height:0; height:auto; width:100%; }
-          .hero-photo img { position:absolute; inset:0; width:100%; object-position:center 30%; -webkit-mask-image:none; mask-image:none; }
-          .hero-inner { height:auto; width:100%; padding:22px 20px 24px; }
+          .hero { display:flex; flex-direction:column-reverse; height:auto; min-height:0; }
+          .hero-photo { position:relative; flex:none; width:100%; height:clamp(200px,68vw,calc(var(--h) - 225px)); }
+          .hero-photo img { position:absolute; inset:0; width:100%; object-position:center 73%; -webkit-mask-image:none; mask-image:none; }
+          .hero-inner { height:auto; width:100%; padding:28px 20px 26px; }
           .hero-copy { gap:14px; }
           .hero h1 { font-size:clamp(28px,7.6vw,54px); line-height:1.1; }
           .hero-br, .hero-text, .hero-infos { display:none; }
