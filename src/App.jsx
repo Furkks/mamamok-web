@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { MapPin, Clock, Phone, ArrowRight, Menu, X, Mail, ChevronLeft, ChevronRight } from "lucide-react";
+import { MapPin, Clock, Phone, ArrowRight, Menu, X, Mail } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -63,7 +63,7 @@ const buildTheme = (isNight) => ({
 
 // ── IMAGES ────────────────────────────────────────────────────────────────────
 const IMG = {
-  hero:         "https://primary.jwwb.nl/public/l/n/c/temp-fqqsrlzrteuhifpkxoiw/8a5fb570-952f-4a56-b8a0-e776d79d1698-high.jpg?enable-io=true&crop=1.3333%3A1&width=1920",
+  hero:         "/photos/huitres.webp",
   food:         "https://primary.jwwb.nl/pexels/28/28446155.jpeg?enable-io=true&crop=1.0538%3A1%2Coffset-y0&width=1920",
   drinks:       "https://primary.jwwb.nl/pexels/89/8942305.jpeg?enable-io=true&width=1920",
   manon:        "https://primary.jwwb.nl/public/l/n/c/temp-fqqsrlzrteuhifpkxoiw/c615bc5a-99e9-48f6-b85f-2104e21b25d5-high.jpg?enable-io=true&crop=0.9487%3A1%2Coffset-y0&width=1920",
@@ -74,11 +74,16 @@ const IMG = {
 };
 
 const CAROUSEL_SLIDES = [
-  
-  { img: "/TEST1.png",      label: "La cuisine du chef",             },
-  { img: "/TEST2.png",      label: "L'art de la table",           },
-  { img: "/test3.png",      label: "La carte Mamamok",              },
-  
+  { img: "/photos/vin.webp",              label: "Sélection de vins au bar du restaurant" },
+  { img: "/photos/elixir-oeuf.webp",      label: "Élixir versé sur un œuf coulant en croûte" },
+  { img: "/photos/tartare-terrasse.webp", label: "Tartare et son élixir en terrasse" },
+  { img: "/photos/courge.webp",           label: "Petite courge farcie et champignons" },
+  { img: "/photos/viande-carottes.webp",  label: "Viande, purée et carottes rôties" },
+  { img: "/photos/assiette-fleurie.webp", label: "Assiette fleurie du chef" },
+  { img: "/photos/oeuf.webp",             label: "Œuf coulant en croûte dans son élixir" },
+  { img: "/photos/dome-dore.webp",        label: "Assiette du chef et son élixir" },
+  { img: "/photos/dessert-chocolat.webp", label: "Dessert au chocolat et sa tuile" },
+  { img: "/photos/chocolat-orange.webp",  label: "Zeste d'orange râpé sur un dessert au chocolat" },
 ];
 
 const MENU_IMG_URL_DEFAULT = { midi: null, soir: null };
@@ -124,28 +129,73 @@ function DroppingElixir({ size = 80, color = CR }) {
   );
 }
 
+// Bande de photos qui défile en continu, en boucle. On peut aussi la faire glisser au doigt ou à la souris.
 function PhotoCarousel() {
-  const [idx, setIdx] = useState(0);
-  const next = () => setIdx(i => (i + 1) % CAROUSEL_SLIDES.length);
-  const prev = () => setIdx(i => (i - 1 + CAROUSEL_SLIDES.length) % CAROUSEL_SLIDES.length);
-  useEffect(() => { const t = setInterval(next, 4200); return () => clearInterval(t); }, []);
+  const boxRef   = useRef(null);
+  const trackRef = useRef(null);
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: "900px 0px" });
+    io.observe(boxRef.current);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const box = boxRef.current, track = trackRef.current;
+    const SECONDS_PER_PHOTO = 8;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let pos = 0, push = 0, last = 0, raf = 0, dragX = null, dragT = 0;
+
+    const frame = (now) => {
+      const dt = Math.min(now - last, 50); last = now;
+      const loop = track.children[CAROUSEL_SLIDES.length].offsetLeft - track.children[0].offsetLeft;
+      if (dragX === null) {
+        const cruise = still.matches ? 0 : loop / CAROUSEL_SLIDES.length / (SECONDS_PER_PHOTO * 1000);
+        pos += (cruise + push) * dt;
+        push *= Math.exp(-dt / 350);
+      }
+      pos = ((pos % loop) + loop) % loop;
+      track.style.transform = `translate3d(${-pos}px,0,0)`;
+      raf = requestAnimationFrame(frame);
+    };
+    const io = new IntersectionObserver(([e]) => {
+      cancelAnimationFrame(raf);
+      if (e.isIntersecting) { last = performance.now(); raf = requestAnimationFrame(frame); }
+    });
+    io.observe(box);
+
+    const down = (e) => { dragX = e.clientX; dragT = e.timeStamp; push = 0; box.setPointerCapture(e.pointerId); };
+    const move = (e) => {
+      if (dragX === null) return;
+      const dx = dragX - e.clientX, dt = Math.max(e.timeStamp - dragT, 1);
+      pos += dx; push = Math.max(-2, Math.min(2, dx / dt)); dragX = e.clientX; dragT = e.timeStamp;
+    };
+    const up = (e) => { if (dragX !== null && e.timeStamp - dragT > 80) push = 0; dragX = null; };
+    box.addEventListener("pointerdown", down);
+    box.addEventListener("pointermove", move);
+    box.addEventListener("pointerup", up);
+    box.addEventListener("pointercancel", up);
+    return () => {
+      cancelAnimationFrame(raf); io.disconnect();
+      box.removeEventListener("pointerdown", down);
+      box.removeEventListener("pointermove", move);
+      box.removeEventListener("pointerup", up);
+      box.removeEventListener("pointercancel", up);
+    };
+  }, []);
+
   return (
-    <div style={{ position: "relative", overflow: "hidden", background: G, height: 400 }}>
-      {CAROUSEL_SLIDES.map((s, i) => (
-        <div key={i} style={{ position: "absolute", inset: 0, opacity: i === idx ? 1 : 0, transition: "opacity 0.75s ease" }}>
-          <img src={s.img} alt={s.label} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-        </div>
-      ))}
-      <button onClick={prev} aria-label="Précédent" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", background: "rgba(240,234,216,0.15)", border: "none", borderRadius: "50%", width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-        <ChevronLeft size={17} color={CR} />
-      </button>
-      <button onClick={next} aria-label="Suivant" style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", background: "rgba(240,234,216,0.15)", border: "none", borderRadius: "50%", width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-        <ChevronRight size={17} color={CR} />
-      </button>
-      <div style={{ position: "absolute", bottom: 18, left: "50%", transform: "translateX(-50%)", display: "flex", gap: 6 }}>
-        {CAROUSEL_SLIDES.map((_, i) => (
-          <button key={i} onClick={() => setIdx(i)} aria-label={`Slide ${i+1}`} style={{ width: i === idx ? 18 : 5, height: 5, borderRadius: 3, background: i === idx ? CR : "rgba(240,234,216,0.35)", border: "none", cursor: "pointer", transition: "width 0.3s", padding: 0 }} />
-        ))}
+    <div ref={boxRef} className="photo-box">
+      <div ref={trackRef} className="photo-track">
+        {[...CAROUSEL_SLIDES, ...CAROUSEL_SLIDES].map((s, i) => {
+          const copy = i >= CAROUSEL_SLIDES.length;
+          return (
+            <div key={i} className="photo-slide" aria-hidden={copy || undefined}>
+              {near && <img src={s.img} alt={copy ? "" : s.label} draggable={false} />}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -263,6 +313,35 @@ export default function App() {
         html, #root { width: 100%; overflow-x: hidden; }
         body { width: 100%; margin: 0; padding: 0; overflow-x: hidden; }
         img { display: block; }
+        .hero { --h:calc(100svh - ${NAV_H}px); position:relative; margin-top:${NAV_H}px; height:var(--h); min-height:480px; overflow:hidden; transition:background .45s ease,color .45s ease; }
+        .hero-photo { position:absolute; top:0; right:0; height:100%; width:50vw; background:#151a1a; }
+        .hero-photo img { width:min(100%,calc(var(--h) * .93)); height:100%; margin-left:auto; object-fit:cover; object-position:center 20%; -webkit-mask-image:linear-gradient(to right,transparent,#000 12%); mask-image:linear-gradient(to right,transparent,#000 12%); }
+        .hero-inner { position:relative; height:100%; max-width:1160px; margin:0 auto; padding:0 20px; display:flex; flex-direction:column; pointer-events:none; }
+        .hero-inner a, .hero-inner button { pointer-events:auto; }
+        .hero-copy { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:clamp(14px,2.8vh,28px); }
+        .hero-kicker { color:var(--accent); font-size:11px; letter-spacing:.22em; text-transform:uppercase; font-weight:700; }
+        .hero h1 { font-family:Georgia,serif; font-size:clamp(36px,min(4.2vw,8.5vh),64px); font-weight:700; line-height:1.08; letter-spacing:-.025em; }
+        .hero h1 em { color:var(--accent); font-weight:400; }
+        .hero-text { color:var(--muted); font-size:clamp(15px,1.25vw,18px); line-height:1.65; max-width:400px; }
+        .hero-cta { display:flex; flex-wrap:wrap; gap:12px; }
+        .hero-infos { display:flex; gap:22px; padding:18px 0 22px; font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap; }
+        .hero-infos > * { display:inline-flex; align-items:center; gap:7px; color:inherit; text-decoration:none; }
+        @media(max-width:1250px){ .hero-infos a { display:none; } }
+        @media(max-width:800px),(max-aspect-ratio:5/4){
+          .hero { display:flex; flex-direction:column; }
+          .hero-photo { position:relative; flex:1; min-height:0; height:auto; width:100%; }
+          .hero-photo img { position:absolute; inset:0; width:100%; object-position:center 30%; -webkit-mask-image:none; mask-image:none; }
+          .hero-inner { height:auto; width:100%; padding:22px 20px 24px; }
+          .hero-copy { gap:14px; }
+          .hero h1 { font-size:clamp(28px,7.6vw,54px); line-height:1.1; }
+          .hero-br, .hero-text, .hero-infos { display:none; }
+        }
+        .photo-box { overflow:hidden; background:${G}; cursor:grab; touch-action:pan-y; user-select:none; -webkit-user-select:none; }
+        .photo-box:active { cursor:grabbing; }
+        .photo-track { display:flex; gap:6px; will-change:transform; }
+        .photo-slide { flex:0 0 calc((100% - 18px) / 4); min-width:0; aspect-ratio:4/5; overflow:hidden; }
+        .photo-slide img { width:100%; height:100%; object-fit:cover; transition:transform 1.2s cubic-bezier(.2,.7,.2,1); }
+        @media(hover:hover){ .photo-slide:hover img { transform:scale(1.05); } }
         input:focus, select:focus { outline: none; border-color: ${G} !important; }
         @keyframes fadeUp { from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none} }
         @keyframes fabIn  { from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none} }
@@ -270,9 +349,7 @@ export default function App() {
         .mm-fab-in { animation: fabIn .26s ease both; }
         @media(max-width:800px){
           #desk-nav{display:none !important} #mob-btn{display:flex !important}
-          .hero-split{flex-direction:column !important}
-          .hero-photo{height:56vw !important;min-height:210px}
-          .hero-copy{padding:36px 20px 32px !important}
+          .photo-slide{flex-basis:80% !important}
           .elixir-kw{gap:24px !important}
           .menu-cols{grid-template-columns:1fr !important}
           .team-grid{grid-template-columns:1fr !important;gap:32px !important}
@@ -323,35 +400,25 @@ export default function App() {
 
       <main>
 
-      {/* ── HERO ── */}
-      <section ref={heroRef} style={{ paddingTop: NAV_H, borderBottom: isNight ? `1px solid rgba(240,234,216,0.15)` : `1px solid ${BORDER}`, transition: "border-color 0.45s ease" }}>
-        <div className="hero-split" style={{ display: "flex", minHeight: `calc(100vh - ${NAV_H}px)` }}>
-          <div className="hero-copy" style={{ flex: "0 0 50%", display: "flex", flexDirection: "column", justifyContent: "center", padding: "64px 52px 64px 44px", borderRight: `1px solid ${T.border}`, background: T.bg, transition: "background 0.45s ease, border-color 0.45s ease" }}>
-            <div className="mm-fadein" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-              <span style={{ color: isNight ? "#c8a882" : B, fontSize: 9, letterSpacing: "0.24em", textTransform: "uppercase", fontWeight: 700, transition: "color 0.45s ease" }}>Restaurant Bistronomique · Rennes</span>
-              <h1 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(38px, 5vw, 62px)", fontWeight: 700, color: T.text, lineHeight: 1.07, margin: 0, letterSpacing: "-0.02em", transition: "color 0.45s ease" }}>
-                Le goût,<br />
-                <em style={{ color: isNight ? "#c8a882" : B, fontStyle: "italic", fontWeight: 400, transition: "color 0.45s ease" }}>dans sa</em><br />
-                globalité.
-              </h1>
-              <p style={{ color: T.textMuted, fontSize: 15, lineHeight: 1.75, maxWidth: 390, margin: 0, transition: "color 0.45s ease" }}>
-                Mamamok, Maison de goût et de découverte où chaque met discute avec son élixir.
-              </p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-                <button onClick={() => go(menuRef)} style={btn()}>La Carte <ArrowRight size={13} /></button>
-                <button onClick={openZenchef} style={{ background: "transparent", color: T.text, border: `1.5px solid ${T.text}`, borderRadius: 2, padding: "10px 22px", fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.1em", cursor: "pointer", fontFamily: "inherit", transition: "color 0.45s ease, border-color 0.45s ease" }}>
-                  Réserver
-                </button>
-              </div>
-              <div style={{ display: "flex", gap: 20, paddingTop: 4 }}>
-                <a href="https://www.instagram.com/mamamok.restaurant" target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", gap: 6, color: T.textMuted, fontSize: 11, textDecoration: "none", fontWeight: 600, letterSpacing: "0.07em", transition: "color 0.45s" }}>
-                  <Instagram size={14} color={T.text} /> @mamamok.restaurant
-                </a>
-              </div>
+      {/* ── HERO — tient dans un écran, photo entière, texte sur fond clair (sombre en mode soir) ── */}
+      <section ref={heroRef} className="hero" style={{ background: T.bg, color: T.text, "--accent": T.accent, "--muted": T.textMuted }}>
+        <div className="hero-photo">
+          <img src={IMG.hero} alt="Huîtres et leur élixir, restaurant Mama Mok à Rennes" fetchPriority="high" />
+        </div>
+        <div className="hero-inner">
+          <div className="hero-copy mm-fadein">
+            <span className="hero-kicker">Restaurant Bistronomique · Rennes</span>
+            <h1>Le goût,<br /><em>dans sa</em><br className="hero-br" /> globalité.</h1>
+            <p className="hero-text">Mamamok, Maison de goût et de découverte où chaque mets discute avec son élixir.</p>
+            <div className="hero-cta">
+              <button onClick={openZenchef} style={btn({ padding: "14px 28px" })}>Réserver</button>
+              <button onClick={() => go(menuRef)} style={btn({ background: "transparent", color: T.text, border: `1.5px solid ${T.text}`, padding: "12.5px 26px" })}>La Carte <ArrowRight size={13} /></button>
             </div>
           </div>
-          <div className="hero-photo" style={{ flex: 1, overflow: "hidden", position: "relative" }}>
-            <img src={IMG.hero} alt="Salle du restaurant Mama Mok, 36 rue Saint-Georges, Rennes" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center center" }} />
+          <div className="hero-infos">
+            <span><MapPin size={14} /> 36 Rue Saint-Georges</span>
+            <span><Clock size={14} /> Mar – Sam, midi et soir</span>
+            <a href="https://www.instagram.com/mamamok.restaurant" target="_blank" rel="noopener noreferrer"><Instagram size={14} /> @mamamok.restaurant</a>
           </div>
         </div>
       </section>
@@ -389,14 +456,14 @@ export default function App() {
 
       {/* ── MENU ── */}
       <section ref={menuRef} style={{ background: T.bg, transition: "background 0.45s ease" }}>
-        <div style={{ maxWidth: 1160, margin: "0 auto", padding: "80px 28px 0" }}>
+        <div style={{ maxWidth: 1160, margin: "0 auto", padding: "80px 28px 0", textAlign: "center" }}>
           <p style={{ color: B, fontSize: 9, letterSpacing: "0.24em", textTransform: "uppercase", fontWeight: 700, margin: "0 0 10px" }}>Cuisine & Saison</p>
           <div style={{ marginBottom: 40 }}>
             <h2 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(28px, 4vw, 44px)", fontWeight: 700, color: T.text, margin: 0, transition: "color 0.45s ease" }}>Notre Carte</h2>
           </div>
           <div style={{ height: 1, background: T.divider, marginBottom: 32, transition: "background 0.45s ease" }} />
           {/* Toggle */}
-          <div style={{ display: "flex", gap: 0, marginBottom: 44, border: `1.5px solid ${T.border}`, borderRadius: 2, overflow: "hidden", width: "fit-content", transition: "border-color 0.45s ease" }}>
+          <div style={{ display: "flex", gap: 0, margin: "0 auto 44px", border: `1.5px solid ${T.border}`, borderRadius: 2, overflow: "hidden", width: "fit-content", transition: "border-color 0.45s ease" }}>
             {["midi", "soir"].map(s => (
               <button key={s} onClick={() => setService(s)}
                 style={{ padding: "10px 32px", fontWeight: 700, fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase", cursor: "pointer", border: "none", background: service === s ? (s === "soir" ? "#0d1109" : G) : "transparent", color: service === s ? CR : T.textMuted, fontFamily: "inherit", transition: "all 0.3s" }}>
@@ -583,7 +650,7 @@ export default function App() {
       <button onClick={openZenchef} aria-label="Réserver une table"
         onMouseEnter={e => e.currentTarget.style.opacity = "0.88"}
         onMouseLeave={e => e.currentTarget.style.opacity = "1"}
-        style={{ position: "fixed", bottom: 20, right: 20, zIndex: 150, background: B, color: CR, border: "none", borderRadius: 6, padding: "11px 18px", display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", cursor: "pointer", boxShadow: "0 4px 18px rgba(129,19,50,0.35)", fontFamily: "inherit", transition: "opacity 0.2s" }}>
+        style={{ position: "fixed", bottom: 20, right: 20, zIndex: 150, background: B, color: CR, border: "none", borderRadius: 6, padding: "11px 18px", display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", cursor: "pointer", boxShadow: "0 4px 18px rgba(129,19,50,0.35)", fontFamily: "inherit", transition: "opacity 0.2s", visibility: scrolled ? "visible" : "hidden" }}>
         <span style={{ fontFamily: "Georgia, serif", fontSize: 15, fontWeight: 700, lineHeight: 1 }}>Z</span>
         Réserver une table
       </button>
