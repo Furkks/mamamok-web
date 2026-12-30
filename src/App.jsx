@@ -220,6 +220,7 @@ function FaqItem({ item }) {
 export default function App() {
   const [mob, setMob]           = useState(false);
   const [scrolled, setSc]       = useState(false);
+  const [fab, setFab]           = useState(false);
   const [service, setService]   = useState("midi");
   const [menuImgUrl, setImgUrl] = useState(MENU_IMG_URL_DEFAULT);
 
@@ -227,15 +228,24 @@ export default function App() {
   const T = buildTheme(isNight);
 
   const heroRef    = useRef(null);
+  const ctaRef     = useRef(null);
   const menuRef    = useRef(null);
   const conceptRef = useRef(null);
   const infosRef   = useRef(null);
   const NAV_H = 66;
 
   useEffect(() => {
-    const fn = () => { setSc(window.scrollY > 40); };
+    const small = window.matchMedia("(max-width:800px),(max-aspect-ratio:5/4)");
+    const fn = () => {
+      setSc(window.scrollY > 40);
+      // Sur téléphone, le bouton flottant attend que les boutons de l'accueil ne soient plus dessous
+      const cta = ctaRef.current;
+      setFab(!small.matches || !cta || cta.getBoundingClientRect().bottom < window.innerHeight - 70);
+    };
+    fn();
     window.addEventListener("scroll", fn, { passive: true });
-    return () => window.removeEventListener("scroll", fn);
+    window.addEventListener("resize", fn);
+    return () => { window.removeEventListener("scroll", fn); window.removeEventListener("resize", fn); };
   }, []);
 
   useEffect(() => {
@@ -313,33 +323,49 @@ export default function App() {
         html, #root { width: 100%; overflow-x: hidden; }
         body { width: 100%; margin: 0; padding: 0; overflow-x: hidden; }
         img { display: block; }
-        .hero { --h:calc(100svh - ${NAV_H}px); position:relative; margin-top:${NAV_H}px; height:var(--h); min-height:480px; overflow:hidden; transition:background .45s ease,color .45s ease; }
-        .hero-photo { position:absolute; top:0; right:0; height:100%; width:50vw; background:#151a1a; }
+        .hero-split { --h:calc(100svh - ${NAV_H}px); display:flex; height:var(--h); min-height:560px; }
+        /* texte aligné sur le logo du menu */
+        .hero-copy { padding:32px 40px 32px max(20px,calc((100% - 1160px) / 2 + 20px)); }
+        .hero-photo { flex:1; min-width:0; overflow:hidden; background:#151a1a; }
         .hero-photo img { width:min(100%,calc(var(--h) * .93)); height:100%; margin-left:auto; object-fit:cover; object-position:center 20%; -webkit-mask-image:linear-gradient(to right,transparent,#000 12%); mask-image:linear-gradient(to right,transparent,#000 12%); }
-        .hero-inner { position:relative; height:100%; max-width:1160px; margin:0 auto; padding:0 20px; display:flex; flex-direction:column; pointer-events:none; }
-        .hero-inner a, .hero-inner button { pointer-events:auto; }
-        .hero-copy { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:clamp(14px,2.8vh,28px); }
-        .hero-kicker { color:var(--accent); font-size:11px; letter-spacing:.22em; text-transform:uppercase; font-weight:700; }
-        .hero h1 { font-family:Georgia,serif; font-size:clamp(36px,min(4.2vw,8.5vh),64px); font-weight:700; line-height:1.08; letter-spacing:-.025em; }
-        .hero h1 em { color:var(--accent); font-weight:400; }
-        .hero-text { color:var(--muted); font-size:clamp(15px,1.25vw,18px); line-height:1.65; max-width:400px; }
-        .hero-cta { display:flex; flex-wrap:wrap; gap:12px; }
-        .hero-infos { display:flex; gap:22px; padding:18px 0 22px; font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap; }
-        .hero-infos > * { display:inline-flex; align-items:center; gap:7px; color:inherit; text-decoration:none; }
-        @media(max-width:1250px){ .hero-infos a { display:none; } }
+        /* Téléphone et tablette : texte en haut, photo en bandeau dessous */
         @media(max-width:800px),(max-aspect-ratio:5/4){
-          .hero { display:flex; flex-direction:column-reverse; height:auto; min-height:0; }
-          .hero-photo { position:relative; flex:none; width:100%; height:clamp(200px,68vw,calc(var(--h) - 225px)); }
-          .hero-photo img { position:absolute; inset:0; width:100%; object-position:center 73%; -webkit-mask-image:none; mask-image:none; }
-          .hero-inner { height:auto; width:100%; padding:28px 20px 26px; }
-          .hero-copy { gap:14px; }
-          .hero h1 { font-size:clamp(28px,7.6vw,54px); line-height:1.1; }
-          .hero-br, .hero-text, .hero-infos { display:none; }
+          .hero-split { flex-direction:column; height:auto; min-height:0; }
+          /* ordre : titre, phrase et boutons, photo, puis Instagram */
+          .hero-copy, .hero-copy > div { display:contents !important; }
+          .hero-copy > div > * { order:1; margin:0 20px 24px !important; }
+          .hero-copy > div > :first-child { margin-top:36px !important; }
+          .hero-copy > div > div { margin-bottom:30px !important; }
+          .hero-copy > div > :last-child { order:3; padding:0 !important; margin-bottom:20px !important; }
+          .hero-photo { order:2; flex:none; height:56vw; min-height:210px; margin-bottom:20px; }
+          .hero-photo img { width:100%; object-position:center 70%; -webkit-mask-image:none; mask-image:none; }
         }
-        .photo-box { overflow:hidden; background:${G}; cursor:grab; touch-action:pan-y; user-select:none; -webkit-user-select:none; }
+        .elixir { background:${G2}; padding:44px 20px; color:${CR}; }
+        .elixir-in { max-width:900px; margin:0 auto; display:flex; flex-direction:column; align-items:center; text-align:center; gap:22px; }
+        .elixir-head { display:flex; flex-direction:column; align-items:center; gap:18px; }
+        .elixir-kicker { font-size:9px; letter-spacing:.28em; text-transform:uppercase; font-weight:700; opacity:.6; }
+        .elixir h2 { font-family:Georgia,serif; font-size:clamp(28px,4vw,42px); font-weight:700; margin:6px 0 0; line-height:1.1; letter-spacing:-.01em; }
+        .elixir-text { font-size:15px; line-height:1.7; opacity:.78; }
+        .elixir-kw { display:flex; justify-content:center; align-items:center; gap:14px 36px; }
+        .elixir-kw span { font-family:Georgia,serif; font-size:clamp(15px,2.2vw,24px); font-weight:700; }
+        .elixir-kw i { width:4px; height:4px; border-radius:50%; background:${B2}; }
+        .elixir-btn { background:transparent; color:inherit; border:1.5px solid rgba(240,234,216,.4); border-radius:2px; padding:12px 28px; font:700 11px 'Kumbh Sans',sans-serif; letter-spacing:.1em; text-transform:uppercase; cursor:pointer; transition:opacity .2s; }
+        .elixir-btn:hover { opacity:.7; }
+        @media(max-width:800px){
+          /* téléphone : bloc court, texte sur toute la largeur (La Carte est déjà juste au-dessus) */
+          .elixir { padding:20px 14px 24px; }
+          .elixir-in { gap:12px; }
+          .elixir-head { flex-direction:row; gap:12px; text-align:left; }
+          .elixir-head svg { width:36px; height:47px; }
+          .elixir h2 { margin-top:3px; }
+          .elixir-text { font-size:13.5px; line-height:1.5; text-wrap:balance; }
+          .elixir-btn { display:none; }
+          .elixir-kw { gap:12px; }
+        }
+        .photo-box { overflow:hidden; background:#151a1a; cursor:grab; touch-action:pan-y; user-select:none; -webkit-user-select:none; }
         .photo-box:active { cursor:grabbing; }
-        .photo-track { display:flex; gap:6px; will-change:transform; }
-        .photo-slide { flex:0 0 calc((100% - 18px) / 4); min-width:0; aspect-ratio:4/5; overflow:hidden; }
+        .photo-track { display:flex; will-change:transform; }
+        .photo-slide { flex:0 0 25%; min-width:0; margin-right:-1px; aspect-ratio:4/5; overflow:hidden; }
         .photo-slide img { width:100%; height:100%; object-fit:cover; transition:transform 1.2s cubic-bezier(.2,.7,.2,1); }
         @media(hover:hover){ .photo-slide:hover img { transform:scale(1.05); } }
         input:focus, select:focus { outline: none; border-color: ${G} !important; }
@@ -349,8 +375,7 @@ export default function App() {
         .mm-fab-in { animation: fabIn .26s ease both; }
         @media(max-width:800px){
           #desk-nav{display:none !important} #mob-btn{display:flex !important}
-          .photo-slide{flex-basis:80% !important}
-          .elixir-kw{gap:24px !important}
+          .photo-slide{flex-basis:46% !important}
           .menu-cols{grid-template-columns:1fr !important}
           .team-grid{grid-template-columns:1fr !important;gap:32px !important}
           .team-intro{grid-template-columns:1fr !important;gap:28px !important}
@@ -400,54 +425,56 @@ export default function App() {
 
       <main>
 
-      {/* ── HERO — tient dans un écran, photo entière, texte sur fond clair (sombre en mode soir) ── */}
-      <section ref={heroRef} className="hero" style={{ background: T.bg, color: T.text, "--accent": T.accent, "--muted": T.textMuted }}>
-        <div className="hero-photo">
-          <img src={IMG.hero} alt="Huîtres et leur élixir, restaurant Mama Mok à Rennes" fetchPriority="high" />
-        </div>
-        <div className="hero-inner">
-          <div className="hero-copy mm-fadein">
-            <span className="hero-kicker">Restaurant Bistronomique · Rennes</span>
-            <h1>Le goût,<br /><em>dans sa</em><br className="hero-br" /> globalité.</h1>
-            <p className="hero-text">Mamamok, Maison de goût et de découverte où chaque mets discute avec son élixir.</p>
-            <div className="hero-cta">
-              <button onClick={openZenchef} style={btn({ padding: "14px 28px" })}>Réserver</button>
-              <button onClick={() => go(menuRef)} style={btn({ background: "transparent", color: T.text, border: `1.5px solid ${T.text}`, padding: "12.5px 26px" })}>La Carte <ArrowRight size={13} /></button>
+      {/* ── HERO ── */}
+      <section ref={heroRef} style={{ paddingTop: NAV_H }}>
+        <div className="hero-split">
+          <div className="hero-copy" style={{ flex: "0 0 50%", display: "flex", flexDirection: "column", justifyContent: "center", background: T.bg, transition: "background 0.45s ease" }}>
+            <div className="mm-fadein" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+              <span style={{ color: isNight ? "#c8a882" : B, fontSize: 9, letterSpacing: "0.24em", textTransform: "uppercase", fontWeight: 700, transition: "color 0.45s ease" }}>Restaurant Bistronomique · Rennes</span>
+              <h1 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(38px, 5vw, 62px)", fontWeight: 700, color: T.text, lineHeight: 1.07, margin: 0, letterSpacing: "-0.02em", transition: "color 0.45s ease" }}>
+                Le goût,<br />
+                <em style={{ color: isNight ? "#c8a882" : B, fontStyle: "italic", fontWeight: 400, transition: "color 0.45s ease" }}>dans sa</em><br />
+                globalité.
+              </h1>
+              <p style={{ color: T.textMuted, fontSize: 15, lineHeight: 1.75, maxWidth: 390, margin: 0, transition: "color 0.45s ease" }}>
+                Une cuisine bistronomique où chaque assiette est associée à un élixir. Précision, fluidité, singularité, un geste signature qui révèle le plat.
+              </p>
+              <div ref={ctaRef} style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+                <button onClick={() => go(menuRef)} style={btn()}>La Carte <ArrowRight size={13} /></button>
+                <button onClick={openZenchef} style={{ background: "transparent", color: T.text, border: `1.5px solid ${T.text}`, borderRadius: 2, padding: "10px 22px", fontWeight: 700, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.1em", cursor: "pointer", fontFamily: "inherit", transition: "color 0.45s ease, border-color 0.45s ease" }}>
+                  Réserver
+                </button>
+              </div>
+              <div style={{ display: "flex", gap: 20, paddingTop: 4 }}>
+                <a href="https://www.instagram.com/mamamok.restaurant" target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", gap: 6, color: T.textMuted, fontSize: 11, textDecoration: "none", fontWeight: 600, letterSpacing: "0.07em", transition: "color 0.45s" }}>
+                  <Instagram size={14} color={T.text} /> @mamamok.restaurant
+                </a>
+              </div>
             </div>
           </div>
-          <div className="hero-infos">
-            <span><MapPin size={14} /> 36 Rue Saint-Georges</span>
-            <span><Clock size={14} /> Mar – Sam, midi et soir</span>
-            <a href="https://www.instagram.com/mamamok.restaurant" target="_blank" rel="noopener noreferrer"><Instagram size={14} /> @mamamok.restaurant</a>
+          <div className="hero-photo">
+            <img src={IMG.hero} alt="Huîtres et leur élixir, restaurant Mama Mok à Rennes" fetchPriority="high" />
           </div>
         </div>
       </section>
 
       {/* ── SECTION ÉLIXIR ── */}
-      <section style={{ background: G2, padding: "48px 20px" }}>
-        <div style={{ maxWidth: 960, margin: "0 auto", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 28 }}>
-          <DroppingElixir size={64} color={CR} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }}>
-            <span style={{ color: "rgba(240,234,216,0.45)", fontSize: 9, letterSpacing: "0.28em", textTransform: "uppercase", fontWeight: 700 }}>Le Geste Signature</span>
-            <h2 style={{ fontFamily: "Georgia, serif", fontSize: "clamp(28px, 4vw, 46px)", fontWeight: 700, color: CR, margin: 0, lineHeight: 1.1, letterSpacing: "-0.01em" }}>L'Élixir.</h2>
+      <section className="elixir">
+        <div className="elixir-in">
+          <div className="elixir-head">
+            <DroppingElixir size={64} color="currentColor" />
+            <div>
+              <span className="elixir-kicker">Le Geste Signature</span>
+              <h2>L'Élixir.</h2>
+            </div>
           </div>
-          <p style={{ color: "rgba(240,234,216,0.72)", fontSize: 15, lineHeight: 1.78, maxWidth: 540, margin: 0 }}>
+          <p className="elixir-text">
             Un plat. Un élixir. Une même réflexion. L'élixir reprend un élément du plat et le transforme en liquide pour créer un nouveau dialogue avec celui-ci. Saveurs, textures et sensations se répondent pour composer une expérience pensée dans son ensemble, entre précision, cohérence et surprise.
           </p>
-          <div className="elixir-kw" style={{ display: "flex", gap: 40, flexWrap: "wrap", justifyContent: "center", paddingTop: 4 }}>
-            {["Prolongement", "Expérience", "Découverte"].map(kw => (
-              <div key={kw} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-                <span style={{ fontFamily: "Georgia, serif", fontSize: "clamp(18px, 3vw, 28px)", fontWeight: 700, color: CR }}>{kw}</span>
-                <div style={{ width: 4, height: 4, borderRadius: "50%", background: B2 }} />
-              </div>
-            ))}
+          <div className="elixir-kw">
+            <span>Prolongement</span><i /><span>Expérience</span><i /><span>Découverte</span>
           </div>
-          <button onClick={() => go(menuRef)}
-            onMouseEnter={e => { e.currentTarget.style.background = CR; e.currentTarget.style.color = G; }}
-            onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = CR; }}
-            style={{ background: "transparent", color: CR, border: "1.5px solid rgba(240,234,216,0.4)", borderRadius: 2, padding: "12px 28px", fontWeight: 700, fontSize: 11, letterSpacing: "0.1em", textTransform: "uppercase", cursor: "pointer", fontFamily: "inherit", transition: "background 0.2s, color 0.2s" }}>
-            Découvrir la carte
-          </button>
+          <button onClick={() => go(menuRef)} className="elixir-btn">Découvrir la carte</button>
         </div>
       </section>
 
@@ -650,7 +677,7 @@ export default function App() {
       <button onClick={openZenchef} aria-label="Réserver une table"
         onMouseEnter={e => e.currentTarget.style.opacity = "0.88"}
         onMouseLeave={e => e.currentTarget.style.opacity = "1"}
-        style={{ position: "fixed", bottom: 20, right: 20, zIndex: 150, background: B, color: CR, border: "none", borderRadius: 6, padding: "11px 18px", display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", cursor: "pointer", boxShadow: "0 4px 18px rgba(129,19,50,0.35)", fontFamily: "inherit", transition: "opacity 0.2s", visibility: scrolled ? "visible" : "hidden" }}>
+        style={{ position: "fixed", bottom: 20, right: 20, zIndex: 150, background: B, color: CR, border: "none", borderRadius: 6, padding: "11px 18px", display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", cursor: "pointer", boxShadow: "0 4px 18px rgba(129,19,50,0.35)", fontFamily: "inherit", transition: "opacity 0.2s", visibility: fab ? "visible" : "hidden" }}>
         <span style={{ fontFamily: "Georgia, serif", fontSize: 15, fontWeight: 700, lineHeight: 1 }}>Z</span>
         Réserver une table
       </button>
